@@ -4,8 +4,11 @@ from datetime import datetime, timedelta, timezone
 from app.core.config import settings
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, VerificationError
-
+from argon2.exceptions import (
+    VerifyMismatchError,
+    VerificationError,
+    InvalidHashError
+)
 password_hasher = PasswordHasher()
 
 
@@ -22,7 +25,7 @@ def verify_password(
             hashed_password,
             plain_password
         )
-    except (VerifyMismatchError, VerificationError):
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
 
 def create_access_token(user_id: str) -> str:
@@ -43,15 +46,17 @@ def create_access_token(user_id: str) -> str:
     return jwt.encode(
         payload,
         settings.JWT_SECRET_KEY,
-        algorithm=settings.JWT_ALGORITHM
+        algorithm="HS256"
     )
 
 def verify_access_token(token: str) -> str | None:
+    if not settings.JWT_SECRET_KEY:
+        raise RuntimeError("JWT_SECRET_KEY is not configured")
     try:
         payload = jwt.decode(
             token,
             settings.JWT_SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM]
+            algorithms=["HS256"]
         )
 
         if payload.get("type") != "access":
